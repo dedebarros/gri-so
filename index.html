@@ -255,19 +255,59 @@
     .detalhe-livre{ min-height:58px; border-color:#000 !important; }
     textarea{ resize:none; }
   }
+  .espelho {display:none}
+  .acao-ficha {padding:9px 12px; margin:6px 0; cursor:pointer}
+  .envio {max-width:min(420px,90vw);border:1px solid #777;border-radius:8px;font:15px/1.45 Arial}
+  .envio button {padding:8px;margin:4px}
+  @media screen and (max-width:700px){
+    .aba, .par, .cabecalho > div {min-width:0}
+    .aba .rotulo,.aba label.chk,.aba .titulo-doc {white-space:normal;overflow-wrap:anywhere}
+    .aba input,.aba select,.aba textarea {max-width:100%;font-size:16px}
+    .aba .par {flex-wrap:wrap}
+    .aba .par input {min-width:0;flex:1 1 10ch}
+    .aba .assinaturas .linha-data {flex-wrap:wrap}
+    .aba .titulo-doc {letter-spacing:1px}
+  }
+  @media print{
+    .acao-ficha,dialog,.aba input[type=text],.aba textarea,.aba select {display:none!important}
+    .espelho {display:inline-block;min-width:min(var(--campo,5em),100%);max-width:100%;border-bottom:1px dotted #888;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:baseline}
+    .par .espelho {flex:1;min-width:1em}
+    .espelho.multilinha {display:block;border:none;min-height:2em}
+    .aba tr:has(textarea),.aba tr:has(.multilinha),.aba .bloco-desc:has(textarea){break-inside:auto;page-break-inside:auto}
+    .contrato .clausula, tr:has(.secao){break-after:avoid;page-break-after:avoid}
+    .contrato p {orphans:3;widows:3}
+    .ass-duplas,.assinaturas,.rodape {break-inside:avoid}
+    #aba-proposta-loc .assinaturas {margin-top:8px}
+    #aba-proposta-loc .linha-ass {margin-top:10px}
+    #aba-proposta-loc td {padding:2px 4px}
+    #aba-proposta-loc table {margin-bottom:4px}
+    #aba-proposta-loc .linha-data {margin:5px 0 0!important}
+    #aba-proposta-loc .rodape {margin-top:7px}
+    #aba-proposta-loc .cabecalho img {height:46px}
+  }
 </style>
 </head>
 <body>
 
 <div class="acoes">
-  <span style="font:bold 15px Arial,sans-serif;color:var(--azul);letter-spacing:1px">GRI-SO <small style="font-size:10px;color:#888;font-weight:normal">v1.8.0</small></span>
+  <span style="font:bold 15px Arial,sans-serif;color:var(--azul);letter-spacing:1px">GRI-SO <small style="font-size:10px;color:#888;font-weight:normal">v1.9.0</small></span>
   <button class="btn-imprimir" onclick="imprimir()" title="Imprime a aba que estiver aberta">🖨️ Imprimir / Salvar PDF</button>
   <button class="btn-imprimir" style="background:#fff;color:var(--azul)" onclick="salvar()">💾 Salvar preenchida</button>
   <button class="btn-limpar" onclick="limpar()">Limpar</button>
+  <button class="btn-limpar" onclick="compartilhar()">Compartilhar pelo WhatsApp</button>
   <span class="dica">⚠️ Abra este arquivo no navegador (Chrome/Edge/Safari) para os botões funcionarem — na prévia do app eles ficam bloqueados.</span>
   <span class="dica" style="margin-left:auto">Desenvolvido por André Barros Costa</span>
 </div>
 
+<dialog id="envio" class="envio">
+  <strong>Enviar a ficha em PDF pelo WhatsApp</strong>
+  <p>Salve o PDF da ficha aberta. Depois selecione o arquivo para compartilhar.</p>
+  <button onclick="envio.close(); imprimir()">1. Imprimir / Salvar PDF</button>
+  <label>2. Selecionar o PDF <input id="arquivo-pdf" type="file" accept="application/pdf,.pdf"></label>
+  <p id="arquivo-aviso" role="status"></p>
+  <button onclick="enviarPDF()">Compartilhar PDF</button>
+  <button onclick="envio.close()">Fechar</button>
+</dialog>
 <div class="abas-nav">
   <span class="grupo-aba">Captação de Imóveis</span>
   <button id="btn-aba-captacao" class="ativa" onclick="mudarAba('captacao')">📋 Ficha de Captação (Venda e Locação)</button>
@@ -284,248 +324,7 @@
 <div class="folha">
 
 <!-- ================================================== -->
-<!-- ===== FICHA ANTERIOR MANTIDA OCULTA COMO FONTE DA LOGOMARCA ===== -->
-<!-- ================================================== -->
-<div class="aba" id="aba-captacao-anterior">
-
-  <!-- CABEÇALHO -->
-  <div class="cabecalho">
-    <img src="data:image/jpeg;base64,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" alt="Gilberto Rocha Imóveis — CRECI J-1285">
-    <div class="titulo-linha">
-      <span>Ficha de captação de Imóvel:</span>
-      <input type="text" class="campo" id="f_titulo_anterior">
-      <span>Cod:</span>
-      <input type="text" class="cod campo-inline" id="f_cod_anterior" style="width:110px">
-    </div>
-  </div>
-
-  <!-- ===== DADOS DO IMÓVEL ===== -->
-  <table>
-    <tr>
-      <td colspan="12">
-        <span class="rotulo">TIPO DE IMÓVEL:</span>&nbsp;
-        <label class="chk"><input type="checkbox" name="tipo"> Casa</label>
-        <label class="chk"><input type="checkbox" name="tipo"> Apartamento</label>
-        <label class="chk"><input type="checkbox" name="tipo"> Terreno</label>
-        <label class="chk"><input type="checkbox" name="tipo"> Sobrado</label>
-        <label class="chk"><input type="checkbox" name="tipo"> Comercial</label>
-        <label class="chk"><input type="checkbox" name="tipo"> Fazenda/Rural</label>
-      </td>
-    </tr>
-    <tr>
-      <td colspan="8"><div class="par"><span class="rotulo">Endereço:</span><input type="text"></div></td>
-      <td colspan="4"><div class="par"><span class="rotulo">Bairro:</span><input type="text"></div></td>
-    </tr>
-    <tr>
-      <td colspan="8"><div class="par"><span class="rotulo">Complemento:</span><input type="text"></div></td>
-      <td colspan="4"><div class="par"><span class="rotulo">CEP:</span><input type="text" class="cep" maxlength="9"></div></td>
-    </tr>
-    <tr>
-      <td colspan="2"><span class="rotulo">Valor Venda R$:</span><input type="text" class="dinheiro"></td>
-      <td colspan="2"><span class="rotulo">Valor Aluguel R$:</span><input type="text" class="dinheiro"></td>
-      <td colspan="2"><span class="rotulo">Tx condomínio R$:</span><input type="text" class="dinheiro"></td>
-      <td colspan="1"><span class="rotulo">M²:</span><input type="text"></td>
-      <td colspan="2" class="sn"><span class="rotulo">Financia?</span><br>
-        <label class="chk"><input type="checkbox" name="financia"> SIM</label>
-        <label class="chk"><input type="checkbox" name="financia"> NÃO</label></td>
-      <td colspan="2" class="sn"><span class="rotulo">Quitado?</span><br>
-        <label class="chk"><input type="checkbox" name="quitado"> SIM</label>
-        <label class="chk"><input type="checkbox" name="quitado"> NÃO</label></td>
-      <td colspan="1" class="sn"><span class="rotulo">Exclusividade:</span><br>
-        <label class="chk"><input type="checkbox" name="exclus"> SIM</label>
-        <label class="chk"><input type="checkbox" name="exclus"> NÃO</label></td>
-    </tr>
-    <tr>
-      <td colspan="3"><div class="par"><span class="rotulo">Inscrição Municipal IPTU:</span><input type="text"></div></td>
-      <td colspan="2"><div class="par"><span class="rotulo">Nº Matrícula:</span><input type="text"></div></td>
-      <td colspan="2"><div class="par"><span class="rotulo">Cod. Energisa:</span><input type="text"></div></td>
-      <td colspan="2"><div class="par"><span class="rotulo">Cod. Caerd:</span><input type="text"></div></td>
-      <td colspan="3"><div class="par"><span class="rotulo">Local das Chaves:</span><input type="text"></div></td>
-    </tr>
-    <tr>
-      <td colspan="2" class="sn"><span class="rotulo">Poço Art/Semi</span><br>
-        <label class="chk"><input type="checkbox" name="poco"> SIM</label>
-        <label class="chk"><input type="checkbox" name="poco"> NÃO</label></td>
-      <td colspan="2" class="sn"><span class="rotulo">Gás Encanado</span><br>
-        <label class="chk"><input type="checkbox" name="gas"> SIM</label>
-        <label class="chk"><input type="checkbox" name="gas"> NÃO</label></td>
-      <td colspan="2" class="sn"><span class="rotulo">Gerador</span><br>
-        <label class="chk"><input type="checkbox" name="gerador"> SIM</label>
-        <label class="chk"><input type="checkbox" name="gerador"> NÃO</label></td>
-      <td colspan="2" class="sn"><span class="rotulo">Elevador</span><br>
-        <label class="chk"><input type="checkbox" name="elevador"> SIM</label>
-        <label class="chk"><input type="checkbox" name="elevador"> NÃO</label></td>
-      <td colspan="1" class="sn"><span class="rotulo">PETs</span><br>
-        <label class="chk"><input type="checkbox" name="pets"> SIM</label>
-        <label class="chk"><input type="checkbox" name="pets"> NÃO</label></td>
-      <td colspan="2" class="sn"><span class="rotulo">Placa Local</span><br>
-        <label class="chk"><input type="checkbox" name="placa"> SIM</label>
-        <label class="chk"><input type="checkbox" name="placa"> NÃO</label></td>
-      <td colspan="1"><span class="rotulo">VALIDADE:</span><br>
-        <div class="par"><input type="text" style="width:40px"> <span>dias</span></div></td>
-    </tr>
-  </table>
-
-  <!-- ===== DADOS PESSOAIS DO PROPRIETÁRIO ===== -->
-  <table>
-    <tr><td colspan="12" class="secao">DADOS PESSOAIS DO PROPRIETÁRIO</td></tr>
-    <tr>
-      <td colspan="8"><div class="par"><span class="rotulo">NOME:</span><input type="text"></div></td>
-      <td colspan="4"><div class="par"><span class="rotulo">CPF/CNPJ:</span><input type="text"></div></td>
-    </tr>
-    <tr>
-      <td colspan="3"><div class="par"><span class="rotulo">RG:</span><input type="text"></div></td>
-      <td colspan="3"><div class="par"><span class="rotulo">ÓRGÃO EMISSOR:</span><input type="text"></div></td>
-      <td colspan="3"><div class="par"><span class="rotulo">ESTADO CIVIL:</span><input type="text"></div></td>
-      <td colspan="3"><div class="par"><span class="rotulo">PROFISSÃO:</span><input type="text"></div></td>
-    </tr>
-    <tr>
-      <td colspan="5"><div class="par"><span class="rotulo">*Telefone:</span><input type="text" class="fone" maxlength="15"></div></td>
-      <td colspan="7"><div class="par"><span class="rotulo">*E-mail:</span><input type="text"></div></td>
-    </tr>
-    <tr>
-      <td colspan="6"><div class="par"><span class="rotulo">Endereço:</span><input type="text"></div></td>
-      <td colspan="2"><div class="par"><span class="rotulo">Nº:</span><input type="text"></div></td>
-      <td colspan="4"><div class="par"><span class="rotulo">Bairro:</span><input type="text"></div></td>
-    </tr>
-    <tr>
-      <td colspan="3"><div class="par"><span class="rotulo">Cep:</span><input type="text" class="cep" maxlength="9"></div></td>
-      <td colspan="4"><div class="par"><span class="rotulo">Complemento:</span><input type="text"></div></td>
-      <td colspan="3"><div class="par"><span class="rotulo">Cidade:</span><input type="text"></div></td>
-      <td colspan="2"><div class="par"><span class="rotulo">Estado:</span><input type="text"></div></td>
-    </tr>
-  </table>
-
-  <!-- ===== DADOS BANCÁRIOS ===== -->
-  <table>
-    <tr><td colspan="10" class="secao">DADOS BANCÁRIOS P/ PAGAMENTO AO PROPRIETÁRIO</td></tr>
-    <tr>
-      <td colspan="1"><div class="par"><span class="rotulo">Cod:</span><input type="text"></div></td>
-      <td colspan="3"><div class="par"><span class="rotulo">Banco:</span><input type="text"></div></td>
-      <td colspan="2"><div class="par"><span class="rotulo">Agência:</span><input type="text"></div></td>
-      <td colspan="2"><div class="par"><span class="rotulo">Nº conta:</span><input type="text"></div></td>
-      <td colspan="2"><div class="par"><span class="rotulo">Chave Pix:</span><input type="text"></div></td>
-    </tr>
-  </table>
-
-  <!-- ===== DETALHES DO IMÓVEL ===== -->
-  <table>
-    <tr><td class="secao">DETALHES DO IMÓVEL</td></tr>
-    <tr class="bloco-desc"><td><span class="rotulo">AMBIENTES:</span><textarea rows="2"></textarea></td></tr>
-    <tr class="bloco-desc"><td><span class="rotulo">ACABAMENTOS:</span><textarea rows="2"></textarea></td></tr>
-    <tr class="bloco-desc"><td><span class="rotulo">LAZER:</span><textarea rows="2"></textarea></td></tr>
-    <tr class="bloco-desc"><td><span class="rotulo">INFRAESTRUTURA:</span><textarea rows="2"></textarea></td></tr>
-    <tr class="bloco-desc"><td><span class="rotulo">INFORMAÇÕES COMPLEMENTARES:</span><textarea rows="2"></textarea></td></tr>
-  </table>
-
-  <table>
-    <tr class="bloco-desc"><td><span class="rotulo">OBSERVAÇÕES:</span><textarea rows="3"></textarea></td></tr>
-  </table>
-
-  <!-- ===== CONTRATO ===== -->
-  <div class="contrato">
-    <p>Fica a <strong>Rocha e Souza Negócios Imobiliários</strong>, autorizada a colocação de placas, anunciar,
-    promover e intermediar a venda e/ou locação do imóvel acima escrito, reservando-nos o direito de
-    intermediação em caso de <strong>LOCAÇÃO</strong>, honorários de
-    <input type="text" class="lacuna pct">%(<input type="text" class="lacuna extenso"> por cento) do 1º aluguel, e
-    <input type="text" class="lacuna pct">%(<input type="text" class="lacuna extenso"> por cento) de administração
-    nos meses de vigência do contrato.</p>
-
-    <p>No caso de <strong>VENDA</strong>, honorário de
-    <input type="text" class="lacuna pct">%(<input type="text" class="lacuna extenso"> por cento) sobre o valor das transações.</p>
-
-    <p>Confirmo os dados fornecidos e assumo qualquer responsabilidade sobre os mesmos.</p>
-
-    <p><strong>Parágrafo único:</strong> O(A) CONTRATANTE declara estar ciente de que os honorários do CONTRATADO
-    serão devidos nos seguintes casos:</p>
-    <p>a) Em caso de exclusividade, vendas do imóvel realizadas durante a vigência deste contrato,
-    independentemente de serem conduzidas diretamente pelo CONTRATANTE ou por terceiros, incluindo
-    imobiliárias parceiras, se o COMPRADOR/LOCATÁRIO for alguém já apresentado pelo CONTRATADO;</p>
-    <p>b) Se o imóvel for vendido após o término do contrato a familiares ou representantes legais do
-    COMPRADOR/LOCATÁRIO inicialmente apresentado pelo CONTRATADO.</p>
-
-    <p class="clausula">1. AUTORIZAÇÃO PARA PROMOÇÃO DO IMÓVEL</p>
-    <p>O CONTRATANTE concede ao CONTRATADO amplos poderes para promover a venda do imóvel, incluindo o direito
-    de fotografar, anunciar e divulgar o imóvel em diversos meios, como mídias digitais, internet, site próprio
-    do CONTRATADO e redes sociais. O CONTRATADO está autorizado a empregar todos os meios eficazes e éticos para
-    assegurar a venda rápida e vantajosa do imóvel;</p>
-    <p>2.1 O CONTRATADO se compromete a realizar a promoção do imóvel de maneira profissional e atraente,
-    respeitando sempre a privacidade e as diretrizes estabelecidas pelo CONTRATANTE.</p>
-
-    <p class="clausula">3. PROPOSTAS DE TERCEIROS E NÃO EXCLUSIVIDADE</p>
-    <p>Apesar da não exclusividade deste contrato, o CONTRATANTE se compromete a notificar imediatamente o
-    CONTRATADO sobre qualquer proposta recebida de terceiros para a compra do imóvel.</p>
-
-    <p class="clausula">4. OBRIGAÇÕES DO CORRETOR</p>
-    <p>O CONTRATADO se obriga a executar a comercialização do imóvel com diligência, profissionalismo e
-    prudência, assegurando ao CONTRATANTE a melhor negociação possível.</p>
-    <p>4.1. O CONTRATADO deve manter o CONTRATANTE regularmente informado(a) sobre todas as etapas e
-    desenvolvimentos no processo de venda, incluindo visitas, propostas e negociações.</p>
-    <p>4.2. O CONTRATADO se compromete a atuar com total transparência, fornecendo ao CONTRATANTE informações
-    detalhadas e precisas sobre o mercado, potenciais compradores e quaisquer outros fatores relevantes.</p>
-
-    <p class="clausula">5. RESOLUÇÃO DE DÚVIDAS E OMISSÕES</p>
-    <p>Qualquer dúvida ou omissão neste contrato será interpretada e resolvida à luz do Código Civil Brasileiro
-    e demais legislações aplicáveis. Ambas as partes se comprometem a buscar uma solução amigável para quaisquer
-    questões ou divergências que possam surgir a partir da interpretação ou execução deste contrato.</p>
-    <p>5.1. Na ausência de uma solução amigável, as partes concordam em recorrer a mediação ou arbitragem, antes
-    de iniciar procedimentos judiciais, para resolver tais disputas de maneira eficiente e menos contenciosa.</p>
-
-    <p class="clausula">6. DO FORO</p>
-    <p>Fica eleito o Foro da Comarca de Porto Velho/RO para dirimir quaisquer disputas ou procedimentos legais
-    oriundos deste contrato. As partes renunciam expressamente a qualquer outro foro, por mais especial ou
-    privilegiado que seja, reconhecendo este como o mais adequado para a resolução de quaisquer questões
-    decorrentes deste instrumento.</p>
-  </div>
-
-  <!-- ===== CHECKLIST DE DOCUMENTAÇÃO ===== -->
-  <table style="margin-top:12px">
-    <tr>
-      <td class="secao" style="width:38%">Documentação do Imóvel:</td>
-      <td class="secao" style="width:31%">Pessoa Física:</td>
-      <td class="secao" style="width:31%">Pessoa Jurídica:</td>
-    </tr>
-    <tr>
-      <td style="vertical-align:top">
-        <label class="chk" style="display:block"><input type="checkbox"> Certidão de Inteiro Teor</label>
-        <label class="chk" style="display:block"><input type="checkbox"> Certidão Negativa de Tributos do Imóvel</label>
-        <label class="chk" style="display:block"><input type="checkbox"> Comprovante de Energia</label>
-        <label class="chk" style="display:block"><input type="checkbox"> Comprovante de Água</label>
-        <label class="chk" style="display:block"><input type="checkbox"> Taxa de Condomínio</label>
-        <label class="chk" style="display:block"><input type="checkbox"> Carnê IPTU/TRSD</label>
-      </td>
-      <td style="vertical-align:top">
-        <label class="chk" style="display:block"><input type="checkbox"> Documento de Identidade</label>
-        <label class="chk" style="display:block"><input type="checkbox"> Comprovante de estado civil</label>
-        <label class="chk" style="display:block"><input type="checkbox"> Comprovante de endereço atual</label>
-      </td>
-      <td style="vertical-align:top">
-        <label class="chk" style="display:block"><input type="checkbox"> Documento de identidade</label>
-        <label class="chk" style="display:block"><input type="checkbox"> Contrato Social e últimas alterações</label>
-        <label class="chk" style="display:block"><input type="checkbox"> Cartão CNPJ</label>
-        <label class="chk" style="display:block"><input type="checkbox"> Certidão Negativa Receita Federal</label>
-      </td>
-    </tr>
-  </table>
-
-  <!-- ===== ASSINATURAS ===== -->
-  <div class="assinaturas">
-    <div class="linha-data">
-      <span class="rot" style="font-weight:bold">Porto Velho-RO,</span>
-      <input type="text" style="width:260px; border:none; border-bottom:1px solid #000; font:inherit; outline:none" placeholder="">
-    </div>
-    <div class="linha-ass"><span class="rot">Proprietário(a):</span><span class="tra"></span></div>
-    <div class="linha-ass"><span class="rot">Corretor(a):</span><span class="tra"></span></div>
-    <div class="linha-ass creci-linha"><span class="rot">Creci-RO:</span><span class="tra"></span></div>
-  </div>
-
-  <div class="rodape">
-    Rocha e Souza Negócios Imobiliários Ltda. CNPJ 12.677.271/0001-65 CRECI – J 1285<br>
-    Rua Venezuela, 2463 - Bairro Embratel - Porto Velho/RO<br>
-    Telefone (69) 3224-6868 / 9910-6868 / 99341-9663
-  </div>
-
-</div><!-- /aba-captacao -->
+<!-- Formulários -->
 
 <!-- ================================================== -->
 <!-- ============ ABA 2: PROPOSTA DE COMPRA =========== -->
@@ -533,7 +332,7 @@
 <div class="aba" id="aba-proposta">
 
   <div class="cabecalho">
-    <img src="" alt="Gilberto Rocha Imóveis — CRECI J-1285" class="logo-gr">
+    <img src="data:image/jpeg;base64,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" alt="Gilberto Rocha Imóveis — CRECI J-1285" class="logo-gr">
     <div style="flex:1">
       <div class="titulo-doc">PROPOSTA&nbsp;&nbsp;DE&nbsp;&nbsp;COMPRA&nbsp;&nbsp;DE&nbsp;&nbsp;IMÓVEL</div>
     </div>
@@ -541,8 +340,8 @@
 
   <p class="intro">Tendo tomado conhecimento através da Imobiliária <strong>GILBERTO ROCHA IMÓVEIS, CRECI-RO
   J-1285</strong> a disponibilidade da venda do imóvel abaixo descrito, venho presente formalizar a minha
-  proposta por meio do(a) Corretor(a) de Imóveis <input type="text" class="lacuna" style="width:210px">
-  CRECI-RO <input type="text" class="lacuna" style="width:90px">, para a compra do imóvel pelo preço e
+  proposta por meio do(a) Corretor(a) de Imóveis <input data-chave="corretor" type="text" class="lacuna" style="width:210px">
+  CRECI-RO <input data-chave="creci" type="text" class="lacuna" style="width:90px">, para a compra do imóvel pelo preço e
   condições aqui estabelecidos:</p>
 
   <!-- DADOS DO IMÓVEL -->
@@ -564,14 +363,14 @@
       <td colspan="4"><div class="par"><span class="rotulo">Inscrição Municipal:</span><input type="text"></div></td>
     </tr>
     <tr>
-      <td colspan="7"><div class="par"><span class="rotulo">Endereço:</span><input type="text"></div></td>
-      <td colspan="2"><div class="par"><span class="rotulo">Nº:</span><input type="text"></div></td>
-      <td colspan="3"><div class="par"><span class="rotulo">Complemento:</span><input type="text"></div></td>
+      <td colspan="7"><div class="par"><span class="rotulo">Endereço:</span><input data-chave="rua" type="text"></div></td>
+      <td colspan="2"><div class="par"><span class="rotulo">Nº:</span><input data-chave="numero" type="text"></div></td>
+      <td colspan="3"><div class="par"><span class="rotulo">Complemento:</span><input data-chave="complemento" type="text"></div></td>
     </tr>
     <tr>
-      <td colspan="4"><div class="par"><span class="rotulo">Bairro:</span><input type="text"></div></td>
-      <td colspan="3"><div class="par"><span class="rotulo">Cidade:</span><input type="text"></div></td>
-      <td colspan="2"><div class="par"><span class="rotulo">Estado:</span><input type="text"></div></td>
+      <td colspan="4"><div class="par"><span class="rotulo">Bairro:</span><input data-chave="bairro" type="text"></div></td>
+      <td colspan="3"><div class="par"><span class="rotulo">Cidade:</span><input data-chave="cidade" type="text"></div></td>
+      <td colspan="2"><div class="par"><span class="rotulo">Estado:</span><input data-chave="uf" type="text"></div></td>
       <td colspan="3"><div class="par"><span class="rotulo">CEP:</span><input type="text" class="cep" maxlength="9"></div></td>
     </tr>
   </table>
@@ -580,18 +379,18 @@
   <table>
     <tr><td colspan="12" class="secao">PROPONENTE COMPRADOR</td></tr>
     <tr>
-      <td colspan="6"><div class="par"><span class="rotulo">NOME:</span><input type="text"></div></td>
+      <td colspan="6"><div class="par"><span class="rotulo">NOME:</span><input data-chave="comprador" type="text"></div></td>
       <td colspan="3"><div class="par"><span class="rotulo">RG:</span><input type="text"></div></td>
       <td colspan="3"><div class="par"><span class="rotulo">ÓRGÃO EMISSOR:</span><input type="text"></div></td>
     </tr>
     <tr>
       <td colspan="3"><div class="par"><span class="rotulo">Nacionalidade:</span><input type="text"></div></td>
-      <td colspan="3"><div class="par"><span class="rotulo">CPF:</span><input type="text" class="cpf" maxlength="14"></div></td>
+      <td colspan="3"><div class="par"><span class="rotulo">CPF:</span><input data-chave="cpf" type="text" class="cpf" maxlength="14"></div></td>
       <td colspan="3"><div class="par"><span class="rotulo">ESTADO CIVIL:</span><input type="text"></div></td>
       <td colspan="3"><div class="par"><span class="rotulo">PROFISSÃO:</span><input type="text"></div></td>
     </tr>
     <tr>
-      <td colspan="5"><div class="par"><span class="rotulo">Nº Telefones:</span><input type="text" class="fone" maxlength="15"></div></td>
+      <td colspan="5"><div class="par"><span class="rotulo">Nº Telefones:</span><input data-chave="telefone" type="text" class="fone" maxlength="15"></div></td>
       <td colspan="7"><div class="par"><span class="rotulo">Email:</span><input type="text"></div></td>
     </tr>
     <tr>
@@ -642,7 +441,7 @@
   <table>
     <tr><td colspan="4" class="secao">VALOR E CONDIÇÕES DE PAGAMENTO</td></tr>
     <tr>
-      <td><span class="rotulo">Valor Proposto:</span><br><div class="par"><span class="rotulo">R$:</span><input type="text" class="dinheiro"></div></td>
+      <td><span class="rotulo">Valor Proposto:</span><br><div class="par"><span class="rotulo">R$:</span><input data-chave="original" type="text" class="dinheiro"></div></td>
       <td><span class="rotulo">Sinal de Negócio:</span><br><div class="par"><span class="rotulo">R$:</span><input type="text" class="dinheiro"></div></td>
       <td><span class="rotulo">Financiamento Bancário:</span><br><div class="par"><span class="rotulo">R$:</span><input type="text" class="dinheiro"></div></td>
       <td><span class="rotulo">Recurso FGTS:</span><br><div class="par"><span class="rotulo">R$:</span><input type="text" class="dinheiro"></div></td>
@@ -651,8 +450,8 @@
 
   <p class="validade-linha">Proposta válida por <input type="text" class="lacuna" style="width:60px"> dias.</p>
 
-  <p class="data-linha">Porto Velho/RO, <input type="text" class="lacuna" style="width:50px"> de
-  <input type="text" class="lacuna" style="width:150px"> de 20<input type="text" class="lacuna" style="width:36px">.</p>
+  <p class="data-linha">Porto Velho/RO, <input data-chave="dia" type="text" class="lacuna" style="width:50px"> de
+  <input data-chave="mes" type="text" class="lacuna" style="width:150px"> de 20<input data-chave="ano" type="text" class="lacuna" style="width:36px">.</p>
 
   <div class="ass-duplas">
     <div class="bloco"><div class="tra"></div>Proponente Comprador(a)</div>
@@ -688,7 +487,7 @@
   <div class="rodape">
     Rocha e Souza Negócios Imobiliários Ltda. CNPJ 12.677.271/0001-65 CRECI – J 1285<br>
     Rua Venezuela, 2463 - Bairro Embratel - Porto Velho/RO<br>
-    Telefone (69) 3224-6868 / 9910-6868 / 99341-9663
+    Telefone (69) 3224-6868 / (69) 99910-6868 / 99341-9663
   </div>
 
 </div><!-- /aba-proposta -->
@@ -705,19 +504,20 @@
     </div>
   </div>
 
+  <button class="acao-ficha copiar" onclick="copiarProposta()">Copiar dados da Proposta de Compra</button>
   <p class="intro">Em resposta à proposta de compra apresentada, o(a) proprietário(a)/vendedor(a) registra a
   contraproposta abaixo para análise do(a) proponente comprador(a), por meio do(a) Corretor(a) de Imóveis
-  <input type="text" class="lacuna" style="width:190px"> CRECI-RO <input type="text" class="lacuna" style="width:70px">.</p>
+  <input data-destino="corretor" type="text" class="lacuna" style="width:190px"> CRECI-RO <input data-destino="creci" type="text" class="lacuna" style="width:70px">.</p>
 
   <table>
     <tr><td colspan="12" class="secao">REFERÊNCIA DA PROPOSTA ORIGINAL</td></tr>
     <tr>
-      <td colspan="3"><div class="par"><span class="rotulo">Data:</span><input type="text"></div></td>
-      <td colspan="9"><div class="par"><span class="rotulo">Imóvel / Endereço:</span><input type="text"></div></td>
+      <td colspan="3"><div class="par"><span class="rotulo">Data:</span><input data-destino="data" type="text"></div></td>
+      <td colspan="9"><div class="par"><span class="rotulo">Imóvel / Endereço:</span><input data-destino="endereco" type="text"></div></td>
     </tr>
     <tr>
-      <td colspan="7"><div class="par"><span class="rotulo">Proponente comprador:</span><input type="text"></div></td>
-      <td colspan="5"><div class="par"><span class="rotulo">Valor originalmente proposto (R$):</span><input type="text" class="dinheiro"></div></td>
+      <td colspan="7"><div class="par"><span class="rotulo">Proponente comprador:</span><input data-destino="comprador" type="text"></div></td>
+      <td colspan="5"><div class="par"><span class="rotulo">Valor originalmente proposto (R$):</span><input data-destino="original" type="text" class="dinheiro"></div></td>
     </tr>
   </table>
 
@@ -777,9 +577,9 @@
       <td colspan="5"><div class="par"><span class="rotulo">Data:</span><input type="text"></div></td>
     </tr>
     <tr>
-      <td colspan="6"><div class="par"><span class="rotulo">Nome do comprador:</span><input type="text"></div></td>
-      <td colspan="3"><div class="par"><span class="rotulo">CPF:</span><input type="text" class="cpf" maxlength="14"></div></td>
-      <td colspan="3"><div class="par"><span class="rotulo">Telefone:</span><input type="text" class="fone" maxlength="15"></div></td>
+      <td colspan="6"><div class="par"><span class="rotulo">Nome do comprador:</span><input data-destino="comprador" type="text"></div></td>
+      <td colspan="3"><div class="par"><span class="rotulo">CPF:</span><input data-destino="cpf" type="text" class="cpf" maxlength="14"></div></td>
+      <td colspan="3"><div class="par"><span class="rotulo">Telefone:</span><input data-destino="telefone" type="text" class="fone" maxlength="15"></div></td>
     </tr>
   </table>
 
@@ -795,7 +595,7 @@
   <div class="rodape">
     Rocha e Souza Negócios Imobiliários Ltda. CNPJ 12.677.271/0001-65 CRECI – J 1285<br>
     Rua Venezuela, 2463 - Bairro Embratel - Porto Velho/RO<br>
-    Telefone (69) 3224-6868 (Recepção) / (69) 9 9341-9663 (Locação) / (69) 9 9910-6868 (Vendas)
+    Telefone (69) 3224-6868 (Recepção) / (69) 9 9341-9663 (Locação) / (69) 99910-6868 (Vendas)
   </div>
 
 </div><!-- /aba-contraproposta -->
@@ -888,8 +688,8 @@
   <table>
     <tr><td colspan="12" class="secao">DADOS PESSOAIS DO PROPRIETÁRIO</td></tr>
     <tr>
-      <td colspan="8"><div class="par"><span class="rotulo">NOME:</span><input type="text"></div></td>
-      <td colspan="4"><div class="par"><span class="rotulo">CPF:</span><input type="text" class="cpf" maxlength="14"></div></td>
+      <td colspan="8"><div class="par"><span class="rotulo">Nome / Razão social:</span><input type="text"></div></td>
+      <td colspan="4"><label>Proprietário <select aria-label="Tipo de proprietário"><option>PF</option><option>PJ</option></select></label><div class="par"><span class="rotulo">CPF/CNPJ:</span><input type="text" class="cpf-cnpj" maxlength="18"></div></td>
     </tr>
     <tr>
       <td colspan="3"><div class="par"><span class="rotulo">RG:</span><input type="text"></div></td>
@@ -1025,29 +825,6 @@
     </td></tr>
   </table>
 
-  <table class="detalhes-digitacao">
-    <tr><td class="secao">DETALHES DO IMÓVEL</td></tr>
-    <tr class="bloco-desc"><td>
-      <span class="rotulo">AMBIENTES:</span>
-      <textarea class="detalhe-livre" rows="4" aria-label="Ambientes do imóvel"></textarea>
-    </td></tr>
-    <tr class="bloco-desc"><td>
-      <span class="rotulo">ACABAMENTOS / PISO / ARMÁRIOS:</span>
-      <textarea class="detalhe-livre" rows="4" aria-label="Acabamentos, piso e armários"></textarea>
-    </td></tr>
-    <tr class="bloco-desc"><td>
-      <span class="rotulo">LAZER / AMENIDADES:</span>
-      <textarea class="detalhe-livre" rows="4" aria-label="Lazer e amenidades"></textarea>
-    </td></tr>
-    <tr class="bloco-desc"><td>
-      <span class="rotulo">INFRAESTRUTURA:</span>
-      <textarea class="detalhe-livre" rows="4" aria-label="Infraestrutura do imóvel"></textarea>
-    </td></tr>
-    <tr class="bloco-desc"><td>
-      <span class="rotulo">INFORMAÇÕES COMPLEMENTARES:</span>
-      <textarea class="detalhe-livre" rows="4" aria-label="Informações complementares"></textarea>
-    </td></tr>
-  </table>
 
   <table>
     <tr class="bloco-desc"><td><span class="rotulo">OBSERVAÇÕES:</span><textarea rows="3"></textarea></td></tr>
@@ -1085,54 +862,27 @@
 
   <!-- ===== AUTORIZAÇÃO E PARTE JURÍDICA ===== -->
   <div class="contrato">
-    <p>Fica a <strong>Rocha e Souza Negócios Imobiliários</strong> autorizada a colocar placas, anunciar,
-    fotografar, promover e intermediar a <strong>venda e/ou locação</strong> do imóvel acima descrito, reservando-se
-    o direito de intermediação em caso de <strong>LOCAÇÃO</strong>, com honorários de:</p>
-    <p><input type="text" class="lacuna pct" value="50">%(<input type="text" class="lacuna extenso" value="cinquenta"> por cento) do 1º aluguel;</p>
-    <p><input type="text" class="lacuna pct" value="10">%(<input type="text" class="lacuna extenso" value="dez"> por cento) de administração mensal durante a vigência do contrato;</p>
-    <p>No caso de <strong>VENDA</strong>, honorário de
-    <input type="text" class="lacuna pct">%(<input type="text" class="lacuna extenso"> por cento) sobre o valor da transação.</p>
+    <p>Fica a Rocha e Souza Negócios Imobiliários, autorizada a colocação de placas, anunciar, promover e intermediar a venda e/ou locação do imóvel acima escrito, reservando-nos o direito de intermediação em caso de LOCAÇÃO, honorários de <input type="text" class="lacuna pct">%(<input type="text" class="lacuna extenso"> por cento) do 1º aluguel, e <input type="text" class="lacuna pct">%(<input type="text" class="lacuna extenso"> por cento) de administração nos meses de vigência do contrato.</p>
+    <p>No caso de VENDA, honorário de<input type="text" class="lacuna pct">%(<input type="text" class="lacuna extenso"> por cento) sobre o valor das transações.</p>
     <p>Confirmo os dados fornecidos e assumo qualquer responsabilidade sobre os mesmos.</p>
 
-    <p><strong>Parágrafo único:</strong> O(A) CONTRATANTE declara estar ciente de que os honorários do CONTRATADO
-    serão devidos nos seguintes casos:</p>
-    <p>a) Em caso de exclusividade, vendas ou locações realizadas durante a vigência deste contrato,
-    independentemente de serem conduzidas diretamente pelo CONTRATANTE ou por terceiros, incluindo
-    imobiliárias parceiras, se o COMPRADOR/LOCATÁRIO for alguém já apresentado pelo CONTRATADO;</p>
-    <p>b) Se o imóvel for vendido ou locado após o término do contrato a familiares ou representantes legais do
-    COMPRADOR/LOCATÁRIO inicialmente apresentado pelo CONTRATADO.</p>
-
+    <p>Parágrafo único: O(A) CONTRATANTE declara estar ciente de que os honorários do CONTRATADO serão devidos nos seguintes casos:</p>
+    <p>a) Em caso de exclusividade, vendas do imóvel realizadas durante a vigência deste contrato, independentemente de serem conduzidas diretamente pelo CONTRATANTE ou por terceiros, incluindo imobiliárias parceiras, se o COMPRADOR/LOCATÁRIO for alguém já apresentado pelo CONTRATADO;</p>
+    <p>b) Se o imóvel for vendido após o término do contrato a familiares ou representantes legais do COMPRADOR/LOCATÁRIO inicialmente apresentado pelo CONTRATADO.</p>
     <p class="clausula">1. AUTORIZAÇÃO PARA PROMOÇÃO DO IMÓVEL</p>
-    <p>O CONTRATANTE concede ao CONTRATADO amplos poderes para promover a venda e/ou locação do imóvel,
-    incluindo o direito de fotografar, anunciar e divulgar o imóvel em diversos meios, como mídias digitais,
-    internet, site próprio do CONTRATADO e redes sociais. O CONTRATADO está autorizado a empregar todos os
-    meios eficazes e éticos para assegurar a melhor intermediação;</p>
-    <p>1.1. O CONTRATADO se compromete a realizar a promoção do imóvel de maneira profissional e atraente,
-    respeitando sempre a privacidade e as diretrizes estabelecidas pelo CONTRATANTE.</p>
-
-    <p class="clausula">2. PROPOSTAS DE TERCEIROS E NÃO EXCLUSIVIDADE</p>
-    <p>Apesar da não exclusividade deste contrato, o CONTRATANTE se compromete a notificar imediatamente o
-    CONTRATADO sobre qualquer proposta recebida de terceiros para a compra ou locação do imóvel.</p>
-
-    <p class="clausula">3. OBRIGAÇÕES DO CORRETOR</p>
-    <p>O CONTRATADO se obriga a executar a comercialização e/ou locação do imóvel com diligência,
-    profissionalismo e prudência, assegurando ao CONTRATANTE a melhor negociação possível.</p>
-    <p>3.1. O CONTRATADO deve manter o CONTRATANTE regularmente informado(a) sobre todas as etapas e
-    desenvolvimentos do processo, incluindo visitas, propostas e negociações.</p>
-    <p>3.2. O CONTRATADO se compromete a atuar com total transparência, fornecendo ao CONTRATANTE informações
-    detalhadas e precisas sobre o mercado, potenciais compradores ou locatários e demais fatores relevantes.</p>
-
-    <p class="clausula">4. RESOLUÇÃO DE DÚVIDAS E OMISSÕES</p>
-    <p>Qualquer dúvida ou omissão neste contrato será interpretada e resolvida à luz do Código Civil Brasileiro
-    e demais legislações aplicáveis. Ambas as partes se comprometem a buscar uma solução amigável para quaisquer
-    questões ou divergências que possam surgir a partir da interpretação ou execução deste instrumento.</p>
-    <p>4.1. Na ausência de uma solução amigável, as partes concordam em recorrer à mediação ou arbitragem, antes
-    de iniciar procedimentos judiciais, para resolver tais disputas de maneira eficiente e menos contenciosa.</p>
-
-    <p class="clausula">5. DO FORO</p>
-    <p>Fica eleito o Foro da Comarca de Porto Velho/RO para dirimir quaisquer disputas ou procedimentos legais
-    oriundos deste contrato. As partes renunciam expressamente a qualquer outro foro, por mais especial ou
-    privilegiado que seja, reconhecendo este como o mais adequado para a resolução das questões decorrentes deste instrumento.</p>
+    <p>O CONTRATANTE concede ao CONTRATADO amplos poderes para promover a venda do imóvel, incluindo o direito de fotografar, anunciar e divulgar o imóvel em diversos meios, como mídias digitais, internet, site próprio do CONTRATADO e redes sociais. O CONTRATADO está autorizado a empregar todos os meios eficazes e éticos para assegurar a venda rápida e vantajosa do imóvel;</p>
+    <p>2.1 O CONTRATADO se compromete a realizar a promoção do imóvel de maneira profissional e atraente, respeitando sempre a privacidade e as diretrizes estabelecidas pelo CONTRATANTE.</p>
+    <p class="clausula">3. PROPOSTAS DE TERCEIROS E NÃO EXCLUSIVIDADE</p>
+    <p>Apesar da não exclusividade deste contrato, o CONTRATANTE se compromete a notificar imediatamente o CONTRATADO sobre qualquer proposta recebida de terceiros para a compra do imóvel.</p>
+    <p class="clausula">4. OBRIGAÇÕES DO CORRETOR</p>
+    <p>O CONTRATADO se obriga a executar a comercialização do imóvel com diligência, profissionalismo e prudência, assegurando ao CONTRATANTE a melhor negociação possível.</p>
+    <p>4.1. O CONTRATADO deve manter o CONTRATANTE regularmente informado(a) sobre todas as etapas e desenvolvimentos no processo de venda, incluindo visitas, propostas e negociações.</p>
+    <p>4.2. O CONTRATADO se compromete a atuar com total transparência, fornecendo ao CONTRATANTE informações detalhadas e precisas sobre o mercado, potenciais compradores e quaisquer outros fatores relevantes.</p>
+    <p class="clausula">5. RESOLUÇÃO DE DÚVIDAS E OMISSÕES</p>
+    <p>Qualquer dúvida ou omissão neste contrato será interpretada e resolvida à luz do Código Civil Brasileiro e demais legislações aplicáveis. Ambas as partes se comprometem a buscar uma solução amigável para quaisquer questões ou divergências que possam surgir a partir da interpretação ou execução deste contrato.</p>
+    <p>5.1. Na ausência de uma solução amigável, as partes concordam em recorrer a mediação ou arbitragem, antes de iniciar procedimentos judiciais, para resolver tais disputas de maneira eficiente e menos contenciosa."</p>
+    <p class="clausula">6. DO FORO</p>
+    <p>Fica eleito o Foro da Comarca de Porto Velho/RO para dirimir quaisquer disputas ou procedimentos legais oriundos deste contrato. As partes renunciam expressamente a qualquer outro foro, por mais especial ou privilegiado que seja, reconhecendo este como o mais adequado para a resolução de quaisquer questões decorrentes deste instrumento.</p>
   </div>
 
   <!-- ===== ASSINATURAS ===== -->
@@ -1151,7 +901,7 @@
   <div class="rodape">
     Rocha e Souza Negócios Imobiliários Ltda. CNPJ 12.677.271/0001-65 CRECI – J 1285<br>
     Rua Venezuela, 2463 - Bairro Embratel - Porto Velho/RO<br>
-    Telefone (69) 3224-6868 (Recepção) / (69) 9 9341-9663 (Locação) / (69) 9 9910-6868 (Vendas)
+    Telefone (69) 3224-6868 (Recepção) / (69) 9 9341-9663 (Locação) / (69) 99910-6868 (Vendas)
   </div>
 
 </div><!-- /aba-captacao -->
@@ -1184,7 +934,7 @@
       <li>Todas as visitas com os clientes são acompanhadas por um corretor, ou outro responsável da imobiliária;</li>
       <li>Sendo efetivada a locação, assinamos o contrato de locação, com período mínimo de <strong>30 meses</strong>,
       podendo o inquilino, ao completar <strong>12 meses</strong>, desocupar o imóvel sem pagamento de multa rescisória.
-      Vindo a desocupar antes desse prazo, pagará a multa proporcional devida, conforme contrato de locação;</li>
+      Vindo a desocupar antes ou após esse prazo, pagará a multa proporcional devida, conforme contrato de locação;</li>
       <li>Do <strong>1º aluguel</strong> a imobiliária faz jus a <strong>50% (cinquenta por cento)</strong>, e dos
       aluguéis mensais <strong>10% (dez por cento)</strong>, a título de honorário de administração.</li>
     </ol>
@@ -1261,9 +1011,9 @@
           1- Contrato Social e últimas alterações;<br>
           2- Cartão CNPJ;<br>
           3- Identidade dos proprietários e sócios (RG e CPF ou CNH);<br>
-          4- Comprovante de endereço dos sócios;<br>
-          5- E-mail dos sócios (<strong>indispensável</strong>);<br>
-          6- Telefone de cada sócio;<br>
+          4- Comprovante de endereço atual dos proprietários e sócios;<br>
+          5- E-mail dos proprietários e sócios (<strong>indispensável</strong>);<br>
+          6- Telefone de cada proprietário e sócio;<br>
           7- Dados bancários de cada proprietário, com Chave Pix.
         </td>
       </tr>
@@ -1278,7 +1028,7 @@
     <div class="destaque">
       Documentos da pasta <strong>PROCESSO DE CAPTAÇÃO DE LOCAÇÃO</strong>, a serem utilizados nesta etapa:
       <ul style="margin-bottom:2px">
-        <li>☑️ <strong>Ficha/Autorização de Captação de Imóvel</strong> (aba "Captação de Locação" deste sistema —
+        <li>☑️ <strong>Ficha/Autorização de Captação de Imóvel</strong> (aba "Ficha de Captação (Venda e Locação)" deste sistema —
         Word editável 2025 disponível na pasta);</li>
         <li>☑️ <strong>Lista de Documentos — Locador/Imóvel/Captação</strong> (checklist da seção 3 acima);</li>
         <li>☑️ <strong>Procedimentos Captação e Administração Locação 2026</strong> (entregue ao locador).</li>
@@ -1296,7 +1046,7 @@
   <div class="rodape">
     Rocha e Souza Negócios Imobiliários Ltda. CNPJ 12.677.271/0001-65 CRECI – J 1285<br>
     Rua Venezuela, 2463 - Bairro Embratel - Porto Velho/RO<br>
-    Telefone (69) 3224-6868 (Recepção) / (69) 9 9341-9663 (Locação) / (69) 9 9910-6868 (Vendas)
+    Telefone (69) 3224-6868 (Recepção) / (69) 9 9341-9663 (Locação) / (69) 99910-6868 (Vendas)
   </div>
 
 </div><!-- /aba-proc-captacao -->
@@ -1329,7 +1079,7 @@
       x3 = R$ 6.000,00). Deve possuir vínculo empregatício ou, se empresário/sócio, apresentar contrato social
       comprovando o vínculo;</li>
       <li><strong>PRAZO DO CONTRATO:</strong> período mínimo de <strong>30 meses</strong>, podendo o inquilino, ao
-      completar <strong>12 meses</strong>, desocupar sem multa rescisória; antes desse prazo, paga a multa
+      completar <strong>12 meses</strong>, desocupar sem multa rescisória; antes ou após esse prazo, paga a multa
       proporcional devida, conforme contrato de locação;</li>
       <li><strong>GARANTIA LOCATÍCIA (OBRIGATÓRIA)</strong> — uma das três opções:
         <ul>
@@ -1343,7 +1093,7 @@
           nascimento);</li>
           <li><strong>SEGURO FIANÇA</strong> — contratado exclusivamente pela imobiliária; após análise da
           seguradora, gera apólice com parcela fixa mensal (01 a 12x) paga junto aos aluguéis; cobre multa
-          rescisória, aluguel, reparos e pintura ao final do contrato; não tem reembolso/devolução (consultar
+          rescisória, aluguel, reparos e pintura ao final do contrato; a imobiliária efetua o pagamento do boleto da seguradora. Em caso de acionamento, a seguradora cobre as despesas previstas na apólice e negocia posteriormente o ressarcimento com o inquilino. Não tem reembolso/devolução (consultar
           cotação junto à imobiliária);</li>
         </ul>
       </li>
@@ -1382,7 +1132,7 @@
           sócio de empresa; <em>ou</em><br>
           &nbsp;&nbsp;3.4- Notas fiscais de prestação de serviço dos 3 últimos meses, compatíveis com os valores
           mínimos exigidos e acompanhadas do contrato de prestação de serviço assinado e autenticado;<br>
-          <strong>OBS.</strong> As opções 3.2 e 3.3 só são aceitas acompanhadas do contrato social da empresa,
+          <strong>OBS.</strong> As opções 3.2 e 3.3 só são aceitas acompanhadas do contrato social da empresa, devidamente assinado e autenticado,
           para vincular a renda ao percentual de participação do sócio;<br>
           4- E-mail e telefone pessoal;<br>
           5- Dados bancários com chave PIX;<br>
@@ -1395,7 +1145,7 @@
           3- Inscrição Estadual e Inscrição Municipal;<br>
           4- Balancete/faturamento dos últimos 12 meses;<br>
           5- RG e CPF ou CNH dos proprietários/sócios e representantes;<br>
-          6- Comprovante de endereço dos sócios e representantes;<br>
+          6- Comprovante de endereço dos proprietários/sócios e representantes;<br>
           7- E-mail e telefone individual de cada um que assinará o contrato;<br>
           <strong>OBS.</strong> Não é possível vincular um mesmo e-mail a mais de uma pessoa no sistema de
           assinatura eletrônica — cada signatário deve ter e-mail individual;<br>
@@ -1432,7 +1182,7 @@
           3- Inscrição Estadual e Inscrição Municipal;<br>
           4- Balancete dos últimos 12 meses;<br>
           5- RG e CPF ou CNH dos proprietários/sócios e representantes;<br>
-          6- Comprovante de endereço dos sócios e representantes;<br>
+          6- Comprovante de endereço dos proprietários/sócios e representantes;<br>
           7- E-mail e telefone individual de cada um;<br>
           <strong>OBS.</strong> Não é possível vincular um mesmo e-mail a mais de uma pessoa no sistema de
           assinatura eletrônica;<br>
@@ -1473,7 +1223,7 @@
   <div class="rodape">
     Rocha e Souza Negócios Imobiliários Ltda. CNPJ 12.677.271/0001-65 CRECI – J 1285<br>
     Rua Venezuela, 2463 - Bairro Embratel - Porto Velho/RO<br>
-    Telefone (69) 3224-6868 (Recepção) / (69) 9 9341-9663 (Locação) / (69) 9 9910-6868 (Vendas)
+    Telefone (69) 3224-6868 (Recepção) / (69) 9 9341-9663 (Locação) / (69) 99910-6868 (Vendas)
   </div>
 
 </div><!-- /aba-proc-inquilinos -->
@@ -1517,7 +1267,7 @@
     <tr><td colspan="12" class="secao">DADOS DO (A) PRETENSO (A) LOCATÁRIO (A)</td></tr>
     <tr>
       <td colspan="8"><div class="par"><span class="rotulo">*Locatário (a):</span><input type="text"></div></td>
-      <td colspan="4"><div class="par"><span class="rotulo">*CPF/CNPJ:</span><input type="text"></div></td>
+      <td colspan="4"><div class="par"><span class="rotulo">*CPF/CNPJ:</span><input type="text" class="cpf-cnpj" maxlength="18"></div></td>
     </tr>
     <tr>
       <td colspan="4"><div class="par"><span class="rotulo">*Fone Locatário (a):</span><input type="text" class="fone" maxlength="15"></div></td>
@@ -1609,7 +1359,7 @@
       </td>
     </tr>
     <tr>
-      <td colspan="4"><div class="par"><span class="rotulo">*CPF/CNPJ Fiador:</span><input type="text"></div></td>
+      <td colspan="4"><div class="par"><span class="rotulo">*CPF/CNPJ Fiador:</span><input type="text" class="cpf-cnpj" maxlength="18"></div></td>
       <td colspan="3"><div class="par"><span class="rotulo">*Fone Fiador:</span><input type="text" class="fone" maxlength="15"></div></td>
       <td colspan="5"><div class="par"><span class="rotulo">*E-mail Fiador:</span><input type="text"></div></td>
     </tr>
@@ -1679,7 +1429,7 @@
   <div class="rodape">
     Rocha e Souza Negócios Imobiliários Ltda. CNPJ 12.677.271/0001-65 CRECI – J 1285<br>
     Rua Venezuela, 2463 - Bairro Embratel - Porto Velho/RO<br>
-    Telefone (69) 3224-6868 (Recepção) / (69) 9 9341-9663 (Locação) / (69) 9 9910-6868 (Vendas)
+    Telefone (69) 3224-6868 (Recepção) / (69) 9 9341-9663 (Locação) / (69) 99910-6868 (Vendas)
   </div>
 
 </div><!-- /aba-proposta-loc -->
@@ -1707,6 +1457,8 @@
       <td colspan="4"><div class="par"><span class="rotulo">RG:</span><input type="text"></div></td>
       <td colspan="8"><div class="par"><span class="rotulo">Endereço:</span><input type="text"></div></td>
     </tr>
+    <tr><td colspan="6"><label>Nacionalidade: <input type="text"></label></td><td colspan="6"><label>Estado civil: <input type="text"></label></td></tr>
+    <tr><td colspan="6"><label>Regime de bens (se casado): <input type="text"></label></td><td colspan="6"><label>Profissão: <input type="text"></label></td></tr>
   </table>
   <table>
     <tr><td colspan="12" class="secao">DADOS DO PROPONENTE-LOCATÁRIO</td></tr>
@@ -1718,6 +1470,8 @@
       <td colspan="4"><div class="par"><span class="rotulo">RG:</span><input type="text"></div></td>
       <td colspan="8"><div class="par"><span class="rotulo">Endereço:</span><input type="text"></div></td>
     </tr>
+    <tr><td colspan="6"><label>Nacionalidade: <input type="text"></label></td><td colspan="6"><label>Estado civil: <input type="text"></label></td></tr>
+    <tr><td colspan="6"><label>Regime de bens (se casado): <input type="text"></label></td><td colspan="6"><label>Profissão: <input type="text"></label></td></tr>
   </table>
 
   <div class="contrato">
@@ -1730,71 +1484,26 @@
     <p><strong>Resolvem entre si, livres de qualquer vício de vontade, e em plena capacidade de direito, firmar o presente
     contrato preliminar, conforme cláusulas e condições abaixo:</strong></p>
 
-    <p class="clausula">Cláusula 1ª.</p>
-    <p>O (a) proponente locador (a) e o (a) proponente locatário (a) acima qualificados se comprometem a celebrar contrato de
-    locação, tendo como objeto o imóvel qualificado, na forma e valores aqui especificados, sob pena de perda das arras (sinal)
-    dadas em garantia à contratação ou a sua devolução, nos termos dos artigos 417 a 419 (das arras ou sinal) e 462 a 465
-    (contrato preliminar), do Código Civil.</p>
-
-    <p class="clausula">Cláusula 2ª.</p>
-    <p>Caso o (a) proponente locador (a) desista de celebrar o contrato de locação, ficará obrigado a devolver as arras (sinal),
-    dentro do mesmo prazo especificado na Cláusula 12ª deste contrato, incorrendo nas penalidades legais pelo não cumprimento.</p>
-
-    <p class="clausula">Cláusula 3ª.</p>
-    <p>Caso a desistência se dê por parte do (a) proponente locatário (a), este (a) perderá o valor das arras em favor do (a)
-    proponente locador (a).</p>
-
-    <p class="clausula">Cláusula 4ª.</p>
-    <p>Ficam as partes cientes de que o direito de arrependimento previsto no art. 49 do CDC e seu parágrafo único
-    <strong>não</strong> se aplica ao presente negócio jurídico, haja vista não se tratar de relação de consumo.</p>
-
-    <p class="clausula">Cláusula 5ª. Imóvel objeto da locação:</p>
-    <p><input type="text" class="lacuna" style="width:98%"></p>
-
-    <p class="clausula">Cláusula 6ª. Valor do aluguel: R$ <input type="text" class="lacuna dinheiro" style="width:130px"></p>
-
-    <p class="clausula">Cláusula 7ª. Valor do condomínio (se houver): R$ <input type="text" class="lacuna dinheiro" style="width:110px"></p>
-
-    <p class="clausula">Cláusula 8ª. Prazo da locação: <input type="text" class="lacuna" style="width:70px"> (em meses)</p>
-
-    <p class="clausula">Cláusula 9ª. Vigência do contrato: Início em
-    <input type="text" class="lacuna" style="width:34px">/<input type="text" class="lacuna" style="width:34px">/<input type="text" class="lacuna" style="width:56px">
-    e término em
-    <input type="text" class="lacuna" style="width:34px">/<input type="text" class="lacuna" style="width:34px">/<input type="text" class="lacuna" style="width:56px">.</p>
-
-    <p class="clausula">Cláusula 10ª. Valor das arras: R$ <input type="text" class="lacuna dinheiro" style="width:130px"></p>
-    <p><strong>(50% DE 01 ALUGUEL SERÁ O VALOR DAS ARRAS DADAS COMO SINAL E COMPROMETIMENTO DO (A) PRETENSO LOCATÁRIO (A), PARA
-    A EFETIVAÇÃO DA LOCAÇÃO. EX: ALUGUEL R$ 4.000,00, PAGARÁ COMO SINAL R$ 2.000,00).</strong></p>
-
-    <p class="clausula">Cláusula 11ª.</p>
-    <p>As arras deverão ser pagas no ato da assinatura deste contrato, via <strong>DOC, TRANSFERÊNCIA OU PIX</strong>, nos dados
-    bancários apresentados abaixo, devendo fazer prova de tal junto à Imobiliária Administradora.</p>
+    <p><strong>Cláusula 1ª.</strong> O (a) proponente locador (a) e o (a) proponente locatário (a) acima qualificados se comprometem a celebrar contrato de locação, tendo como objeto o imóvel qualificado, na forma e valores aqui especificados, sob pena de perda das arras (sinal) dadas em garantia à contratação ou a sua devolução, nos termos dos artigos. 417 a 419 (das arras ou sinal) e 462 a 465 (contrato preliminar), do Código Civil. As arras têm natureza confirmatória, servindo de início de pagamento e princípio de prova do negócio; em caso de inadimplemento, a parte prejudicada poderá exigir, além das arras, indenização suplementar por perdas e danos comprovados que as excedam, nos termos do art. 419 do Código Civil.</p>
+    <p><strong>Cláusula 2ª.</strong> Os dados apresentados na proposta de locação e nos documentos enviados pelo (a) proponente-locatário (a) serão utilizados somente para os fins a que se destina a locação, como análise de ficha pela imobiliária, para averiguar a viabilidade de efetivação da locação, cotações de seguro incêndio, seguro-fiança, contratação de Título de capitalização de aluguel, efetivação de vistoria inicial e final junto à empresa vistoriadora, cobranças judiciais relacionadas à locação, com o que concorda desde já, nos termos da LGPD (Lei Geral de Proteção de Dados).</p>
+    <p><strong>Cláusula 3ª.</strong> Caso o (a) LOCADOR (a) desista de celebrar o contrato de locação, as arras serão devolvidas integralmente ao (a) LOCATÁRIO (a) no prazo de até 07 (sete) dias úteis após o comunicado de desistência feito pelo (a) LOCADOR (a), podendo o (a) LOCADOR (a) ter que assumir legalmente o ônus por despesas adicionais que o (a) Locatário (a) tenha pago, como as relacionadas à transporte de sua mudança, entre outras, que tenham se dado em virtude do aceite da proposta inicial que gerou este contrato preliminar.</p>
+    <p><strong>Cláusula 4ª.</strong> Caso o (a) proponente LOCATÁRIO (a) desista de celebrar o contrato de locação, este (a) perderá o valor das arras em favor do (a) proponente locador (a), podendo ainda o (a) LOCATÁRIO (a) ser responsabilizado legalmente por ônus adicionais gerados a (ao) LOCADOR (a), como aquisição de bens móveis, eletrodomésticos, entre outros, solicitados pelo (a) Locatário (a), manutenções imediatas em eletrodomésticos e eletroeletrônicos, benfeitorias solicitadas pelo (a) locatário (a), que tenham gerado despesas não programadas ao (a locador (a), e que não sejam supridas com o pagamento somente das arras, ou ainda pela não formalização da locação com outros possíveis clientes interessados, desde que comprovado formalmente que houve cancelamento de fechamento com terceiros, em virtude da formalização de proposta do (a) locatário (a) aqui citado.</p>
+    <p><strong>Parágrafo 4.1.</strong> Havendo a desistência por parte do (a) LOCATÁRIO (a), as arras revertem ao (a) LOCADOR (a). A Imobiliária/Administradora será reembolsada das despesas iniciais comprovadamente realizadas para a efetivação da locação (vistoria, cotações de seguro/garantia e análise cadastral), mediante demonstrativo, deduzindo-as do valor das arras; o saldo remanescente, se houver, será repassado ao (a) LOCADOR (a).</p>
+    <p><strong>Cláusula 5ª.</strong> Ficam as partes cientes de que o direito de arrependimento previsto no art. 49 do CDC e seu parágrafo único não se aplica ao presente negócio jurídico, haja vista não se tratar de relação de consumo.</p>
+    <p><strong>Cláusula 6ª.</strong> Imóvel objeto da locação: <input type="text" data-ref="imovel" aria-label="Imóvel" class="lacuna" style="width:95%"></p>
+    <p><strong>Cláusula 7ª.</strong> Valor do aluguel: R$ <input type="text" class="lacuna dinheiro" aria-label="Valor em reais"></p>
+    <p><strong>Cláusula 8ª.</strong> Valor do condomínio (se houver): R$ <input type="text" class="lacuna dinheiro" aria-label="Valor em reais"></p>
+    <p><strong>Cláusula 9ª.</strong> Prazo da locação: <input type="text" class="lacuna qtd" aria-label="Prazo em meses"> (em meses)</p>
+    <p><strong>Cláusula 10ª.</strong> Vigência do contrato: A data inicial do contrato de locação será informada ao (a) LOCATÁRIO (a) após o agendamento da vistoria inicial, que é realizada pela imobiliária junto à empresa terceirizada especializada em vistorias.</p>
+    <p><strong>Cláusula 11ª.</strong> Dos prazos do negócio: (1) este contrato PRELIMINAR deverá ser assinado, com pagamento das arras no ato, no prazo de 24 horas do seu envio às partes; (2) o presente preliminar terá validade de 05 (cinco) dias úteis a contar da assinatura/recibo das arras (Cláusula 14ª); e (3) o CONTRATO DE LOCAÇÃO definitivo deverá ser assinado em até 02 (dois) dias úteis do envio da minuta (Cláusula 15ª), sob pena de desistência do (a) locatário (a), com perda das arras.</p>
+    <p><strong>Cláusula 12ª.</strong> Valor das arras: R$<input type="text" class="lacuna dinheiro" aria-label="Valor em reais"> (<input type="text" class="lacuna" style="width:60%" aria-label="Valor das arras por extenso" placeholder="valor por extenso">).</p>
+    <p><strong>Parágrafo 12.1.</strong> As arras serão equivalentes a 50% de 01 aluguel, sendo pagas como sinal e comprometimento do (a) pretenso locatário (a), quanto à efetivação de fato da locação. Ex: aluguel R$2.000,00, pagará como sinal R$1.000,00).</p>
+    <p><strong>Parágrafo 12.2.</strong> As arras deverão ser pagas no ato da assinatura deste contrato preliminar, via DOC, TRANSFERÊNCIA ou PIX, conforme Ordem de Pagamento que será enviada pela imobiliária a (ao) pretenso locatário (a).</p>
     <p><strong>Titular: ROCHA E SOUZA NEGÓCIOS IMOBILIÁRIOS LTDA, Banco: Sicoob, Agência: 3315, Conta Corrente: 660.363-7,
     PIX (CNPJ): 12.677.271/0001-65.</strong></p>
-    <p>Parágrafo 11.1. Este contrato deverá ser assinado no prazo de <strong>24 horas</strong> do seu envio às partes aqui
-    citadas.</p>
-
-    <p class="clausula">Cláusula 12ª.</p>
-    <p>Vindo o <strong>CONTRATO DE LOCAÇÃO</strong> a ser efetivamente assinado, o valor dado como sinal será devolvido ao (a)
-    locatário (a) no prazo de até <strong>07 (sete) dias úteis</strong> após a assinatura do contrato de locação.</p>
-
-    <p class="clausula">Cláusula 13ª.</p>
-    <p>Os dados do (a) proponente-locatário (a) serão utilizados para fins de análise de ficha pela imobiliária, para averiguar a
-    viabilidade de efetivação da locação, bem como para cotações de seguro incêndio, seguro-fiança, contratação de Título de
-    capitalização de aluguel, efetivação de vistoria inicial e final junto à empresa vistoriadora, com o que concorda desde já,
-    nos termos da LGPD (Lei Geral de Proteção de Dados).</p>
-
-    <p class="clausula">Cláusula 14ª.</p>
-    <p>Vindo o (a) proponente-locatário (a) a desistir da efetivação do contrato de locação após a assinatura deste contrato
-    preliminar e de seu pagamento, perderá as arras em favor do (a) locador (a).</p>
-
-    <p class="clausula">Cláusula 15ª.</p>
-    <p>O <strong>CONTRATO DE LOCAÇÃO</strong> deverá ser assinado pelas partes em <strong>até 2 (dois) dias úteis</strong> a
-    partir do envio da minuta para leitura.</p>
-
-    <p class="clausula">Cláusula 16ª.</p>
-    <p>Este contrato preliminar tem validade de <strong>10 (dez) dias</strong> a partir de sua assinatura, mediante recibo de
-    pagamento das arras.</p>
+    <p><strong>Cláusula 13ª.</strong> Vindo o CONTRATO DE LOCAÇÃO a ser efetivamente assinado, o valor dado como arras/sinal, será devidamente lançado no boleto ou ordem de pagamento da locação, a título de abatimento no primeiro aluguel a ser pago pelo (a) locatário (a).</p>
+    <p><strong>Cláusula 14ª.</strong> Este contrato preliminar tem validade de 05 (cinco) dias úteis, a partir de sua assinatura, mediante recibo de pagamento das arras.</p>
+    <p><strong>Cláusula 15ª.</strong> O CONTRATO DE LOCAÇÃO deverá ser assinado pelas partes em até 02 (dois) dias úteis, a partir do envio da minuta para leitura. Não sendo assinado pelo (a) pretenso (a) locatário (a), será considerada a desistência por parte deste (a), incorrendo em perca das arras.</p>
 
     <p><strong>Declaro, sob as penas da lei, serem verdadeiros os dados informados neste documento.</strong></p>
   </div>
@@ -1812,7 +1521,7 @@
   <div class="rodape">
     Rocha e Souza Negócios Imobiliários Ltda. CNPJ 12.677.271/0001-65 CRECI – J 1285<br>
     Rua Venezuela, 2463 - Bairro Embratel - Porto Velho/RO<br>
-    Telefone (69) 3224-6868 (Recepção) / (69) 9 9341-9663 (Locação) / (69) 9 9910-6868 (Vendas)
+    Telefone (69) 3224-6868 (Recepção) / (69) 9 9341-9663 (Locação) / (69) 99910-6868 (Vendas)
   </div>
 
 </div><!-- /aba-contrato-prel -->
@@ -1824,8 +1533,10 @@
 <script>
   /* ============================================================
      GRI-SO — Gilberto Rocha Imóveis · Sistema Operacional
-     APP_VERSION: 1.8.0
+     APP_VERSION: 1.9.0
      CHANGELOG:
+     - 1.9.0 (27/11/2026): modelos do Drive, ficha isolada, impressão integral,
+       cópia da negociação e compartilhamento de PDF.
      - 1.8.0 (04/10/2026): Incluída a aba de Contraproposta de Compra,
        integrada à navegação, impressão, salvamento e limpeza da ficha.
      - 1.7.0 (07/08/2026): Amenidades da ficha única exibidas como
@@ -1866,7 +1577,7 @@
        documentação: locador, locatário e fiador).
      Desenvolvido por André Barros Costa
      ============================================================ */
-  const APP_VERSION = '1.8.0';
+  const APP_VERSION = '1.9.0';
   // Teclado numérico no celular
   document.querySelectorAll('.dinheiro, .fone, .cep, .cpf, .qtd, .pct').forEach(el=>{
     el.setAttribute('inputmode','numeric');
@@ -1927,66 +1638,128 @@
       }
     });
   });
-  // Grava os valores digitados dentro do próprio HTML (para salvar e imprimir)
-  function fixarValores(){
-    document.querySelectorAll('input[type=text]').forEach(el=>el.setAttribute('value', el.value));
-    document.querySelectorAll('input[type=checkbox]').forEach(el=>{
-      el.checked ? el.setAttribute('checked','checked') : el.removeAttribute('checked');
-    });
-    document.querySelectorAll('textarea').forEach(el=>{ el.textContent = el.value; });
+  const documentos = {
+    'aba-captacao': ['Ficha de Captação','ficha_captacao','#f_cod, #f_titulo'],
+    'aba-proposta': ['Proposta de Compra','proposta_compra','[data-chave="comprador"], [data-chave="rua"]'],
+    'aba-contraproposta': ['Contraproposta de Compra','contraproposta_compra','[data-destino="comprador"], [data-destino="endereco"]'],
+    'aba-proc-captacao': ['Procedimentos de Captação','processo_captacao_locacao',''],
+    'aba-proc-inquilinos': ['Procedimentos para Inquilinos','processo_propensos_inquilinos',''],
+    'aba-proposta-loc': ['Proposta de Locação','proposta_locacao','[data-ref]'],
+    'aba-contrato-prel': ['Contrato Preliminar','contrato_preliminar_locacao','[data-ref]']
+  };
+  const ativa = () => document.querySelector('.aba.ativa');
+  const controles = 'input[type=text], input[type=checkbox], select, textarea';
+  function nomeArquivo(aba){
+    const [,prefixo, seletor] = documentos[aba.id];
+    const campos = seletor ? [...aba.querySelectorAll(seletor)] : [];
+    const ref = (aba.querySelector('#f_cod')?.value || campos.find(el=>el.value.trim())?.value || '').trim();
+    const sufixo = ref.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,64);
+    return prefixo + '_' + (sufixo || new Date().toLocaleDateString('sv-SE'));
   }
-  // Imprimir / Salvar PDF
-  function imprimir(){
-    fixarValores();
-    try{ window.print(); }
-    catch(e){
-      alert('A impressão foi bloqueada aqui. Abra este arquivo no Chrome, Edge ou Safari e tente de novo — ou use o menu do navegador > Imprimir.');
-    }
-  }
-  window.addEventListener('beforeprint', fixarValores);
-  // Salvar cópia preenchida (baixa um novo HTML com tudo que foi digitado)
-  function salvar(){
-    fixarValores();
-    try{
-      const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-      const blob = new Blob([html], {type:'text/html;charset=utf-8'});
-      const a = document.createElement('a');
-      const abaAtiva = document.querySelector('.aba.ativa').id;
-      const codEl = document.getElementById('f_cod');
-      const cod = ((codEl && codEl.value) || 'sem_cod').replace(/[^\w\-]+/g,'_');
-      const prefixos = {
-        'aba-captacao': 'ficha_captacao_',
-        'aba-proposta': 'proposta_compra_',
-        'aba-contraproposta': 'contraproposta_compra_',
-        'aba-proc-captacao': 'processo_captacao_locacao_',
-        'aba-proc-inquilinos': 'processo_propensos_inquilinos_',
-        'aba-proposta-loc': 'proposta_locacao_',
-        'aba-contrato-prel': 'contrato_preliminar_locacao_'
-      };
-      const prefixo = prefixos[abaAtiva] || 'gri-so_';
-      a.href = URL.createObjectURL(blob);
-      a.download = prefixo + cod + '.html';
-      document.body.appendChild(a); a.click(); a.remove();
-    }catch(e){
-      alert('O download foi bloqueado aqui. Abra este arquivo no navegador (Chrome/Edge/Safari) e tente de novo.');
-    }
-  }
-  // Limpar somente a aba aberta
   function limpar(){
-    const aba = document.querySelector('.aba.ativa');
-    const nomes = {
-      'aba-captacao': 'da Ficha de Captação',
-      'aba-proposta': 'da Proposta de Compra',
-      'aba-contraproposta': 'da Contraproposta de Compra',
-      'aba-proc-captacao': 'do Processo de Captação de Locação',
-      'aba-proc-inquilinos': 'do Processo para Propensos Inquilinos',
-      'aba-proposta-loc': 'da Proposta de Locação',
-      'aba-contrato-prel': 'do Contrato Preliminar'
-    };
-    const nome = nomes[aba.id] || 'da aba atual';
-    if(!confirm('Limpar todos os campos ' + nome + '?')) return;
-    aba.querySelectorAll('input[type=text], textarea').forEach(el=>{ el.value=''; el.removeAttribute('value'); el.textContent=''; });
-    aba.querySelectorAll('input[type=checkbox]').forEach(el=>{ el.checked=false; el.removeAttribute('checked'); });
+    const aba = ativa();
+    if (!confirm('Limpar os campos de ' + documentos[aba.id][0] + '?')) return;
+    aba.querySelectorAll(controles).forEach(el=>{
+      if(el.type==='checkbox') el.checked=el.dataset.inicial==='true';
+      else if(el.tagName==='SELECT') el.selectedIndex=Number(el.dataset.inicial || 0);
+      else el.value=el.dataset.inicial || '';
+    });
+    aba.querySelectorAll('output').forEach(el=>{el.textContent=''})
+  }
+  document.querySelectorAll('.aba').forEach(aba=>{
+    aba.querySelectorAll(controles).forEach(el=>{
+      if (!el.hasAttribute('data-inicial')) el.dataset.inicial = el.type==='checkbox' ? el.defaultChecked : el.tagName==='SELECT' ? el.selectedIndex : el.defaultValue;
+    });
+  });
+  function salvar(){
+    const aba=ativa(), copia=aba.cloneNode(true);
+    const campos=copia.querySelectorAll(controles);
+    aba.querySelectorAll(controles).forEach((el,i)=>{
+      const destino=campos[i];
+      if(el.type==='checkbox') destino.toggleAttribute('checked',el.checked);
+      else if(el.tagName==='SELECT') [...destino.options].forEach((o,j)=>o.toggleAttribute('selected',j===el.selectedIndex));
+      else if(el.tagName==='TEXTAREA') destino.textContent=el.value;
+      else destino.setAttribute('value',el.value);
+    });
+    copia.querySelectorAll('.copiar,.espelho').forEach(el=>el.remove());
+    const doc=document.implementation.createHTMLDocument(documentos[aba.id][0]);
+    doc.documentElement.lang='pt-BR';
+    doc.head.innerHTML=document.head.innerHTML;
+    doc.title=documentos[aba.id][0];
+    doc.body.append(document.querySelector('.acoes').cloneNode(true),document.querySelector('#envio').cloneNode(true));
+    doc.querySelector('dialog').removeAttribute('open');
+    doc.querySelector('#arquivo-aviso').textContent='';
+    const folha=doc.createElement('main'); folha.className='folha'; folha.append(copia);doc.body.append(folha);
+    doc.body.append(document.querySelector('script').cloneNode(true));
+    const url=URL.createObjectURL(new Blob(['<!doctype html>\n',doc.documentElement.outerHTML],{type:'text/html;charset=utf-8'}));
+    const link=document.createElement('a');link.href=url;link.download=nomeArquivo(aba)+'.html';
+    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+  function prepararImpressao(){
+    const aba=ativa();
+    aba.querySelectorAll('.espelho').forEach(el=>el.remove());
+    aba.querySelectorAll('input[type=text],textarea,select').forEach(el=>{
+      const span=document.createElement('span');
+      span.className='espelho'+(el.tagName==='TEXTAREA'?' multilinha':'');
+      span.style.setProperty('--campo',el.style.width || '5em');
+      span.textContent=el.tagName==='SELECT'?el.selectedOptions[0]?.text : el.value;
+      el.after(span);
+    });
+  }
+  window.addEventListener('beforeprint',prepararImpressao);
+  window.addEventListener('afterprint',()=>document.querySelectorAll('.espelho').forEach(el=>el.remove()));
+  function pendencias(aba){
+    const faltam=new Set();
+    aba.querySelectorAll('[data-obrigatorio]').forEach(el=>{
+      if(!el.value.trim()) faltam.add(el.dataset.obrigatorio);
+    });
+    aba.querySelectorAll('td').forEach(td=>{
+      const rot=td.querySelector('.rotulo')?.textContent.trim();
+      if(!rot?.startsWith('*')) return;
+      const campo=td.querySelector('input[type=text]');
+      if(!campo || campo.value.trim())return;
+      if(/fiador|cônjuge/i.test(rot) && !aba.querySelector('[name=plgar]:last-of-type:checked')?.closest('label')?.textContent.includes('Fiador'))return;
+      if(/cônjuge/i.test(rot))return;
+      if(/parcelas/i.test(rot) && !aba.querySelector('[name=plpagtit]:checked')?.parentElement.textContent.includes('CARTÃO'))return;
+      if(!td.querySelector('input[type=checkbox]'))faltam.add(rot.replace(/^\*/, ''));
+    });
+    if(aba.id==='aba-proposta-loc'){
+      for(const [grupo,rot] of [['plfinalidade','Finalidade'],['plvenc','Vencimento'],['plgar','Garantia']]){
+        if(!aba.querySelector('[name='+grupo+']:checked'))faltam.add(rot);
+      }
+    }
+    return [...faltam];
+  }
+  function imprimir(){
+    const faltam=pendencias(ativa());
+    if(faltam.length && !confirm('Campos pendentes: '+faltam.join(', ')+'. Imprimir como rascunho?'))return;
+    prepararImpressao();window.print();
+  }
+  function compartilhar(){
+    const dialog=document.getElementById('envio');
+    dialog.querySelector('input').value='';dialog.querySelector('[role=status]').textContent='';
+    dialog.showModal();
+  }
+  async function enviarPDF(){
+    const arquivo=document.getElementById('arquivo-pdf').files[0];
+    const aviso=document.getElementById('arquivo-aviso');
+    if(!arquivo || !/\.pdf$/i.test(arquivo.name)){aviso.textContent='Selecione o PDF salvo desta ficha.';return}
+    if(navigator.canShare?.({files:[arquivo]})){
+      try{await navigator.share({files:[arquivo],title:documentos[ativa().id][0]});envio.close();return}
+      catch(e){if(e.name==='AbortError')return}
+    }
+    aviso.textContent='No WhatsApp, escolha a conversa e anexe o PDF selecionado pelo botão de clipe.';
+    window.open('https://wa.me/?text='+encodeURIComponent(documentos[ativa().id][0]),'_blank','noopener,noreferrer');
+  }
+  function copiarProposta(){
+    const origem=document.getElementById('aba-proposta'),destino=ativa();
+    const dados=Object.fromEntries([...origem.querySelectorAll('[data-chave]')].map(el=>[el.dataset.chave,el.value.trim()]));
+    dados.endereco=[dados.rua,dados.numero,dados.complemento,dados.bairro,dados.cidade,dados.uf].filter(Boolean).join(', ');
+    dados.data=[dados.dia,dados.mes,dados.ano && ('20'+dados.ano).slice(-4)].filter(Boolean).join('/');
+    const campos=[...destino.querySelectorAll('[data-destino]')].filter(el=>dados[el.dataset.destino]);
+    if(!campos.length){alert('Preencha primeiro os dados da Proposta de Compra.');return}
+    if(campos.some(el=>el.value && el.value!==dados[el.dataset.destino]) && !confirm('Substituir os dados da proposta original já preenchidos?'))return;
+    campos.forEach(el=>{el.value=dados[el.dataset.destino]});
   }
 </script>
 </body>
